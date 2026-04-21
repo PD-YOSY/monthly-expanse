@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>업무 지출비 정산기</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Malgun Gothic', '맑은 고딕', -apple-system, sans-serif;
+  background: #F2F1ED; color: #1a1a1a; min-height: 100vh; padding: 2rem;
+}
+.container { max-width: 960px; margin: 0 auto; }
+
+/* ── 타이틀 바 ── */
+.title-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+h1 { font-size: 22px; font-weight: 600; }
+.btn-manual {
+  padding: 4px 13px; border-radius: 99px;
+  border: 1px solid #ccc; background: #fff;
+  color: #555; font-size: 12px; font-weight: 600;
+  cursor: pointer; font-family: inherit;
+  transition: all 0.15s;
+}
+.btn-manual:hover { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+.sub { font-size: 13px; color: #888; margin-bottom: 1.5rem; }
+
+.top-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.top-bar select {
+  border-radius: 8px; border: 1px solid #ccc;
+  padding: 7px 30px 7px 12px; font-size: 14px;
+  background: #fff; cursor: pointer; color: #1a1a1a; font-family: inherit;
+}
+.limit-note {
+  font-size: 12px; color: #888; background: #fff;
+  border-radius: 8px; padding: 6px 12px; border: 1px solid #e0e0e0;
+}
+
+/* ── 탭 네비게이션 ── */
+.tab-nav { display: flex; align-items: flex-end; margin-bottom: 0; }
+.tab-scroll-btn {
+  width: 28px; height: 36px; flex-shrink: 0;
+  background: #F2F1ED; border: 1px solid #ddd; border-bottom: none;
+  border-radius: 6px 6px 0 0; color: #888; cursor: pointer; font-size: 13px;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s; z-index: 3; margin-right: 2px;
+}
+.tab-scroll-btn:hover { background: #E8E6E0; color: #333; }
+.tab-scroll-btn:disabled { opacity: 0.25; cursor: default; }
+.tabs-wrapper { flex: 1; overflow: hidden; display: flex; align-items: flex-end; }
+.tabs-inner { display: flex; align-items: flex-end; transition: transform 0.25s ease; }
+
+.tab-btn {
+  position: relative; display: flex; align-items: center; gap: 5px;
+  padding: 8px 13px 9px; font-size: 13px; font-weight: 500;
+  font-family: inherit; cursor: pointer;
+  border: 1px solid #ddd; border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: #ECEAE4; color: #999;
+  margin-right: 3px; white-space: nowrap;
+  transition: background 0.15s, color 0.15s; flex-shrink: 0;
+}
+.tab-btn:hover { background: #E2E0DA; color: #555; }
+.tab-btn.active {
+  background: #fff; color: #1a1a1a; font-weight: 600;
+  border-color: #e5e5e0; z-index: 2; box-shadow: 0 2px 0 #fff;
+}
+.tab-btn.core-dot .tab-label::after {
+  content: '●'; font-size: 6px; color: #E24B4A;
+  margin-left: 4px; vertical-align: middle;
+}
+.tab-del {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: none; background: transparent; color: #bbb;
+  cursor: pointer; font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0; transition: background 0.15s, color 0.15s; flex-shrink: 0;
+}
+.tab-del:hover { background: #F09595; color: #fff; }
+.tab-btn.tab-add {
+  background: transparent; border: 1px dashed #ccc; border-bottom: none;
+  color: #aaa; font-size: 17px; padding: 5px 12px 9px;
+}
+.tab-btn.tab-add:hover { background: #F0EEE8; color: #666; border-color: #aaa; }
+
+/* ── 섹션 패널 ── */
+.section-panel {
+  background: #fff; border: 1px solid #e5e5e0;
+  border-radius: 0 8px 12px 12px;
+  padding: 1.2rem 1.5rem; margin-bottom: 12px; z-index: 1;
+}
+.panel-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.section-name-display {
+  font-size: 15px; font-weight: 600; color: #1a1a1a; flex: 1;
+  cursor: pointer; padding: 2px 4px; border-radius: 5px;
+  border: 1px solid transparent; transition: border-color 0.15s, background 0.15s;
+}
+.section-name-display:hover { border-color: #ddd; background: #F5F5F0; }
+.section-name-input {
+  font-size: 15px; font-weight: 600; color: #1a1a1a; flex: 1;
+  padding: 2px 6px; border-radius: 5px; border: 1px solid #999;
+  background: #fff; font-family: inherit; outline: none; min-width: 0;
+}
+.name-hint { font-size: 12px; color: #ccc; flex-shrink: 0; }
+.tag { font-size: 11px; padding: 2px 9px; border-radius: 99px; font-weight: 600; flex-shrink: 0; }
+.tag.limited-core { background: #FCEBEB; color: #A32D2D; }
+.tag.free         { background: #F0F0F0; color: #555; }
+.tag.limited-ext  { background: #FEF0E0; color: #A05A00; }
+
+/* ── 정렬 툴바 ── */
+.sort-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.sort-label { font-size: 11px; color: #aaa; margin-right: 2px; }
+.sort-btn {
+  padding: 4px 11px; border-radius: 99px;
+  border: 1px solid #ddd; background: #FAFAF8;
+  color: #888; font-size: 12px; cursor: pointer; font-family: inherit;
+  display: flex; align-items: center; gap: 4px; transition: all 0.15s;
+}
+.sort-btn:hover { border-color: #999; color: #444; background: #F0EEE8; }
+.sort-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.sort-btn .sort-arrow { font-size: 10px; opacity: 0.7; }
+
+/* ── 컬럼 헤더 ── */
+.row-header {
+  display: grid; grid-template-columns: 22px 130px 1fr 160px 34px;
+  gap: 10px; align-items: center; margin-bottom: 6px; padding-bottom: 6px;
+  border-bottom: 1px solid #eee;
+}
+.row-header span { font-size: 11px; color: #bbb; font-weight: 500; }
+.row-header span.right { text-align: right; }
+
+/* ── 항목 행 ── */
+.entry-row {
+  display: grid; grid-template-columns: 22px 130px 1fr 160px 34px;
+  gap: 10px; align-items: center; margin-bottom: 8px;
+}
+.entry-row input[type="text"],
+.entry-row input[type="number"],
+.entry-row input[type="date"] {
+  border-radius: 7px; border: 1px solid #ddd;
+  padding: 7px 9px; font-size: 13px; color: #1a1a1a;
+  background: #FAFAF8; width: 100%; font-family: inherit;
+}
+.entry-row input[type="date"] { padding: 7px 6px; font-size: 12px; color: #555; cursor: pointer; }
+.entry-row input[type="number"] { text-align: right; }
+.entry-row input:focus { outline: none; border-color: #999; background: #fff; }
+.order-btns { display: flex; flex-direction: column; gap: 2px; }
+.btn-order {
+  width: 22px; height: 15px; border: 1px solid #ddd; border-radius: 4px;
+  background: #FAFAF8; color: #aaa; cursor: pointer; font-size: 9px;
+  display: flex; align-items: center; justify-content: center; padding: 0;
+  transition: background 0.15s, color 0.15s;
+}
+.btn-order:hover { background: #E8EFFD; color: #185FA5; border-color: #9EC4F5; }
+.btn-order:disabled { opacity: 0.25; cursor: default; }
+.sorting-active .order-btns { visibility: hidden; pointer-events: none; }
+.btn-del {
+  width: 34px; height: 34px; border-radius: 7px;
+  border: 1px solid #ddd; background: transparent;
+  color: #aaa; cursor: pointer; font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+}
+.btn-del:hover { background: #FFF0F0; color: #E24B4A; border-color: #F09595; }
+.btn-add {
+  border-radius: 7px; border: 1px solid #ddd;
+  background: transparent; color: #888; cursor: pointer;
+  font-size: 13px; padding: 6px 14px; margin-top: 4px; font-family: inherit;
+}
+.btn-add:hover { background: #F5F5F0; color: #333; }
+
+/* ── 섹션 추가 버튼 ── */
+.btn-add-section {
+  /* 없음 — + 탭으로 대체 */
+}
+
+/* ── 모달 공통 ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.45); z-index: 100;
+  align-items: flex-start; justify-content: center;
+  padding: 3rem 1rem; overflow-y: auto;
+}
+.modal-overlay.open { display: flex; }
+
+/* ── 섹션 추가 모달 ── */
+.modal {
+  background: #fff; border-radius: 14px; padding: 1.5rem;
+  width: 360px; box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+  flex-shrink: 0;
+}
+.modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+.modal label { font-size: 12px; color: #888; display: block; margin-bottom: 5px; margin-top: 10px; }
+.modal input, .modal select {
+  width: 100%; border-radius: 7px; border: 1px solid #ddd;
+  padding: 8px 10px; font-size: 13px; font-family: inherit;
+  background: #FAFAF8; color: #1a1a1a;
+}
+.modal input:focus, .modal select:focus { outline: none; border-color: #999; }
+.modal-btns { display: flex; gap: 8px; margin-top: 16px; }
+.modal-btns button {
+  flex: 1; padding: 9px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+}
+.modal-btn-ok { background: #1a1a1a; color: #fff; border: none; }
+.modal-btn-ok:hover { background: #333; }
+.modal-btn-cancel { background: #fff; color: #555; border: 1px solid #ccc; }
+.modal-btn-cancel:hover { background: #f5f5f0; }
+
+/* ── 사용방법 모달 ── */
+.manual-modal {
+  background: #fff; border-radius: 16px;
+  width: 100%; max-width: 700px;
+  box-shadow: 0 12px 48px rgba(0,0,0,0.2);
+  flex-shrink: 0; overflow: hidden;
+}
+.manual-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1.2rem 1.5rem; border-bottom: 1px solid #eee;
+  background: #1a1a1a;
+}
+.manual-header h2 { font-size: 16px; font-weight: 600; color: #fff; }
+.manual-close {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: none; background: rgba(255,255,255,0.15);
+  color: #fff; cursor: pointer; font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s;
+}
+.manual-close:hover { background: rgba(255,255,255,0.3); }
+.manual-body { padding: 1.5rem; overflow-y: auto; max-height: 70vh; }
+
+/* 매뉴얼 내용 스타일 */
+.manual-body h3 {
+  font-size: 14px; font-weight: 700; color: #1a1a1a;
+  margin: 1.4rem 0 0.6rem; padding-bottom: 5px;
+  border-bottom: 2px solid #F2F1ED;
+}
+.manual-body h3:first-child { margin-top: 0; }
+.manual-body p { font-size: 13px; color: #444; line-height: 1.7; margin-bottom: 8px; }
+.manual-body ul { padding-left: 1.1rem; margin-bottom: 10px; }
+.manual-body ul li { font-size: 13px; color: #444; line-height: 1.8; }
+.manual-body table {
+  width: 100%; border-collapse: collapse; font-size: 12.5px;
+  margin-bottom: 12px; border-radius: 8px; overflow: hidden;
+}
+.manual-body table th {
+  background: #F2F1ED; padding: 8px 12px;
+  text-align: left; font-weight: 600; color: #555;
+}
+.manual-body table td { padding: 8px 12px; border-top: 1px solid #f0f0ec; color: #444; }
+.manual-body table tr:hover td { background: #FAFAF8; }
+.manual-tip {
+  background: #FFF8E6; border: 1px solid #F5D96A;
+  border-radius: 8px; padding: 10px 13px; font-size: 12.5px;
+  color: #7A5800; margin: 10px 0;
+}
+.manual-warn {
+  background: #FFF0F0; border: 1px solid #F09595;
+  border-radius: 8px; padding: 10px 13px; font-size: 12.5px;
+  color: #A32D2D; margin: 10px 0;
+}
+.manual-badge {
+  display: inline-block; font-size: 11px; padding: 1px 8px;
+  border-radius: 99px; font-weight: 600; margin-right: 4px;
+}
+.badge-red   { background: #FCEBEB; color: #A32D2D; }
+.badge-gray  { background: #F0F0F0; color: #555; }
+.badge-black { background: #1a1a1a; color: #fff; }
+
+/* ── 결과 ── */
+.section {
+  background: #fff; border: 1px solid #e5e5e0;
+  border-radius: 12px; padding: 1.2rem 1.5rem; margin-bottom: 12px;
+}
+.result-title { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
+@media (max-width: 640px) { .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.metric { border-radius: 8px; padding: 12px 14px; cursor: pointer; transition: opacity 0.15s; }
+.metric:hover { opacity: 0.75; }
+.metric.core-limit { background: #FDF4F4; border: 1px solid #F5D0D0; }
+.metric.free-type  { background: #F7F7F3; }
+.metric-label { font-size: 11px; color: #888; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.metric-value { font-size: 16px; font-weight: 600; color: #1a1a1a; }
+.progress-label { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-bottom: 5px; }
+.progress-bg { background: #EBEBEB; border-radius: 99px; height: 8px; overflow: hidden; }
+.progress-bar { height: 8px; border-radius: 99px; transition: width 0.35s ease; }
+.progress-bar.safe { background: #1D9E75; }
+.progress-bar.warn { background: #EF9F27; }
+.progress-bar.over { background: #E24B4A; }
+.alert { border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-top: 12px; }
+.alert.over { background: #FCEBEB; color: #A32D2D; border: 1px solid #F09595; }
+.alert.safe { background: #E1F5EE; color: #0F6E56; border: 1px solid #5DCAA5; }
+.alert.warn { background: #FAEEDA; color: #854F0B; border: 1px solid #EF9F27; }
+.total-row {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid #eee;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.total-row span:first-child { font-size: 14px; color: #888; }
+.total-row span:last-child  { font-size: 24px; font-weight: 700; color: #1a1a1a; }
+.save-bar { margin-top: 10px; display: flex; gap: 10px; }
+.btn-save {
+  flex: 1; padding: 11px; border-radius: 9px;
+  border: none; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
+}
+.btn-save.primary { background: #1a1a1a; color: #fff; }
+.btn-save.primary:hover { background: #333; }
+.btn-save.secondary { background: #fff; color: #333; border: 1px solid #ccc; }
+.btn-save.secondary:hover { background: #f5f5f0; }
+.history-section {
+  background: #fff; border: 1px solid #e5e5e0;
+  border-radius: 12px; padding: 1.2rem 1.5rem; margin-bottom: 12px;
+}
+.history-title { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+.history-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid #f0f0ec; font-size: 13px;
+}
+.history-row:last-child { border-bottom: none; }
+.history-month { color: #555; font-weight: 500; }
+.history-amount { font-weight: 600; color: #1a1a1a; }
+.history-badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; }
+.history-badge.over { background: #FCEBEB; color: #A32D2D; }
+.history-badge.ok   { background: #E1F5EE; color: #0F6E56; }
+.empty-history { font-size: 13px; color: #bbb; text-align: center; padding: 16px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="title-bar">
+    <h1>📋 업무 지출비 정산기</h1>
+    <button class="btn-manual" onclick="openManual()">📖 사용방법</button>
+  </div>
+  <p class="sub">매월 지출 항목을 자유롭게 구성하고 자동 계산</p>
+
+  <div class="top-bar">
+    <select id="monthSel"></select>
+    <span class="limit-note">⚠️ 취재교통비 + 취재식비 + 취재비_기타 합산 한도 600,000원</span>
+  </div>
+
+  <div class="tab-nav">
+    <button class="tab-scroll-btn" id="tab-prev" onclick="scrollTabs(-1)">‹</button>
+    <div class="tabs-wrapper" id="tabs-wrapper">
+      <div class="tabs-inner" id="tabs-inner"></div>
+    </div>
+    <button class="tab-scroll-btn" id="tab-next" onclick="scrollTabs(1)">›</button>
+  </div>
+
+  <div class="section-panel" id="section-panel">
+    <div class="panel-header" id="panel-header"></div>
+    <div class="sort-bar" id="sort-bar">
+      <span class="sort-label">정렬</span>
+      <button class="sort-btn" id="sort-date"   onclick="setSort('date')">📅 날짜 <span class="sort-arrow" id="arr-date"></span></button>
+      <button class="sort-btn" id="sort-amount" onclick="setSort('amount')">💰 금액 <span class="sort-arrow" id="arr-amount"></span></button>
+      <button class="sort-btn" id="sort-desc"   onclick="setSort('desc')">🔤 내역 <span class="sort-arrow" id="arr-desc"></span></button>
+      <button class="sort-btn" id="sort-none"   onclick="setSort('none')">↺ 초기화</button>
+    </div>
+    <div class="row-header">
+      <span></span><span>날짜</span><span>내역</span>
+      <span class="right">금액 (원)</span><span></span>
+    </div>
+    <div id="cur-rows"></div>
+    <button class="btn-add" onclick="addRowToCurrent()">+ 항목 추가</button>
+  </div>
+
+  <div class="section">
+    <div class="result-title">이번 달 정산 현황</div>
+    <div class="metrics" id="metrics-grid"></div>
+    <div class="progress-label">
+      <span>취재교통비 + 취재식비 + 취재비_기타 합산</span>
+      <span id="combined-label">0 / 600,000원</span>
+    </div>
+    <div class="progress-bg">
+      <div class="progress-bar safe" id="combined-bar" style="width:0%"></div>
+    </div>
+    <div id="alert-box"></div>
+    <div class="total-row">
+      <span>총 청구 가능 금액</span>
+      <span id="total-claimable">0원</span>
+    </div>
+  </div>
+
+  <div class="save-bar">
+    <button class="btn-save primary" onclick="saveMonth()">💾 이번 달 저장</button>
+    <button class="btn-save secondary" onclick="clearMonth()">🗑 내역 초기화</button>
+  </div>
+
+  <div class="history-section" style="margin-top:12px;">
+    <div class="history-title">저장된 월별 내역</div>
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<!-- 섹션 추가 모달 -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h3>새 섹션 추가</h3>
+    <label>섹션 이름</label>
+    <input type="text" id="modal-name" placeholder="예: 셀픽쇼 취재식비" maxlength="30">
+    <label>유형</label>
+    <select id="modal-type">
+      <option value="free">전액 청구 (한도 미적용)</option>
+      <option value="limited">한도 적용 — 600,000원 합산</option>
+    </select>
+    <div class="modal-btns">
+      <button class="modal-btn-cancel" onclick="closeModal()">취소</button>
+      <button class="modal-btn-ok" onclick="confirmAddSection()">추가</button>
+    </div>
+  </div>
+</div>
+
+<!-- 사용방법 모달 -->
+<div class="modal-overlay" id="manual-overlay">
+  <div class="manual-modal">
+    <div class="manual-header">
+      <h2>📖 사용방법</h2>
+      <button class="manual-close" onclick="closeManual()">✕</button>
+    </div>
+    <div class="manual-body">
+
+      <h3>📌 개요</h3>
+      <p>업무 지출 내역을 항목별로 입력하고 한도 초과 여부를 자동 계산해주는 정산 도구입니다.<br>
+      브라우저(Chrome 권장)에서 <code>index.html</code> 파일을 열면 바로 사용할 수 있습니다.</p>
+
+      <h3>🗂 기본 섹션 구성</h3>
+      <table>
+        <tr><th>섹션명</th><th>유형</th><th>설명</th></tr>
+        <tr><td>취재교통비</td><td><span class="manual-badge badge-red">한도적용</span></td><td>택시, 대중교통 등</td></tr>
+        <tr><td>취재식비</td><td><span class="manual-badge badge-red">한도적용</span></td><td>취재 중 식비</td></tr>
+        <tr><td>취재비_기타</td><td><span class="manual-badge badge-red">한도적용</span></td><td>기타 취재 관련 비용</td></tr>
+        <tr><td>AI 지원비</td><td><span class="manual-badge badge-gray">전액청구</span></td><td>Claude, ChatGPT 등 AI 구독료</td></tr>
+        <tr><td>추가 섹션 (직접 추가)</td><td><span class="manual-badge badge-gray">전액청구</span></td><td>한도 없이 전액 청구 합산</td></tr>
+      </table>
+      <div class="manual-tip">⚠️ <strong>취재교통비 · 취재식비 · 취재비_기타</strong> 3개 항목의 합산 금액이 <strong>600,000원 한도</strong> 적용 대상입니다. AI 지원비는 한도 없이 전액 청구됩니다. 고정 4개 항목은 삭제할 수 없습니다.</div>
+
+      <h3>📅 월 선택</h3>
+      <p>상단 드롭다운에서 월을 선택하면 해당 월의 저장 데이터가 자동으로 불러와집니다.</p>
+
+      <h3>🗃 탭으로 섹션 전환</h3>
+      <ul>
+        <li>상단 탭 버튼 클릭 → 해당 섹션으로 이동</li>
+        <li>한도 적용 섹션에는 빨간 점 <span style="color:#E24B4A;">●</span> 표시</li>
+        <li>탭이 많으면 <strong>‹ ›</strong> 화살표 버튼으로 좌우 스크롤</li>
+        <li>추가한 섹션 탭의 <strong>✕</strong>로 섹션 삭제 (고정 4개는 삭제 불가)</li>
+      </ul>
+
+      <h3>✏️ 항목 입력</h3>
+      <table>
+        <tr><th>컬럼</th><th>설명</th></tr>
+        <tr><td>날짜</td><td>달력 피커로 선택. 해당 월 범위 내로 자동 제한</td></tr>
+        <tr><td>내역</td><td>지출 내용 텍스트 입력</td></tr>
+        <tr><td>금액</td><td>숫자 입력 (원 단위)</td></tr>
+      </table>
+      <ul>
+        <li><strong>+ 항목 추가</strong> 버튼으로 행 추가</li>
+        <li>각 행의 <strong>✕</strong> 버튼으로 행 삭제</li>
+        <li><strong>▲▼</strong> 버튼으로 항목 순서 변경</li>
+      </ul>
+
+      <h3>🔤 정렬 기능</h3>
+      <table>
+        <tr><th>버튼</th><th>동작</th></tr>
+        <tr><td>📅 날짜</td><td>날짜 오름차순/내림차순 (미입력 항목은 맨 뒤)</td></tr>
+        <tr><td>💰 금액</td><td>금액 오름차순/내림차순</td></tr>
+        <tr><td>🔤 내역</td><td>가나다/ABC 오름차순/내림차순</td></tr>
+        <tr><td>↺ 초기화</td><td>원래 입력 순서로 복귀</td></tr>
+      </table>
+      <div class="manual-tip">💡 같은 버튼을 한 번 더 누르면 정렬 방향이 반전됩니다. 탭 전환 시 정렬이 자동 초기화됩니다.</div>
+
+      <h3>✍️ 섹션 이름 수정</h3>
+      <p>패널 상단의 섹션 이름(✎ 표시)을 클릭하면 직접 수정할 수 있습니다.<br>
+      <code>Enter</code> 또는 다른 곳 클릭 시 저장, <code>Esc</code>로 취소합니다.</p>
+
+      <h3>➕ 새 섹션 추가</h3>
+      <p>탭 목록 맨 끝의 <strong>+</strong> 탭을 클릭하면 새 섹션을 추가할 수 있습니다.</p>
+      <ul>
+        <li><span class="manual-badge badge-gray">전액청구</span> — 한도 없이 전액 청구 금액에 합산</li>
+        <li><span class="manual-badge badge-red">한도적용</span> — 600,000원 합산 한도에 포함</li>
+      </ul>
+
+      <h3>📊 정산 현황</h3>
+      <p>하단 정산 현황 섹션에서 모든 항목의 합계를 확인할 수 있습니다.</p>
+      <ul>
+        <li>한도 적용 항목 카드는 <strong>붉은 배경</strong>으로 구분</li>
+        <li>카드 클릭 시 해당 탭으로 바로 이동</li>
+        <li>진행 바: 80% 이상 → 주황색 경고 / 초과 → 빨간색 경고</li>
+      </ul>
+      <div class="manual-tip">
+        💡 <strong>총 청구 가능 금액 계산 방식</strong><br>
+        = MIN(취재교통비 + 취재식비 + 취재비_기타 합산, 600,000원) + AI지원비 + 나머지 섹션 전체 합산<br>
+        한도를 초과해도 입력 자체는 막히지 않으며, 초과분은 청구 금액에서 자동 제외됩니다.
+      </div>
+
+      <h3>💾 저장 및 불러오기</h3>
+      <ul>
+        <li><strong>💾 이번 달 저장</strong> — 현재 입력 내용을 브라우저에 저장</li>
+        <li><strong>🗑 내역 초기화</strong> — 현재 월 입력 내용 전체 삭제 (확인창 표시)</li>
+        <li>하단 저장 내역에서 <strong>불러오기</strong>로 이전 월 데이터 복원 가능</li>
+      </ul>
+      <div class="manual-warn">
+        ⚠️ 데이터는 <strong>해당 컴퓨터의 Chrome에만</strong> 저장됩니다.<br>
+        다른 컴퓨터나 다른 브라우저에서는 데이터가 보이지 않습니다.<br>
+        브라우저 캐시/데이터 삭제 시 저장 내역도 함께 삭제됩니다.
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const LIMIT = 600000;
+const MONTHS = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+const monthSel = document.getElementById('monthSel');
+const now = new Date();
+MONTHS.forEach((m,i) => {
+  const o = document.createElement('option');
+  o.value=i; o.textContent=`2026년 ${m}`;
+  if(i===now.getMonth()) o.selected=true;
+  monthSel.appendChild(o);
+});
+
+let sections=[], curSecId=null, tabOffset=0;
+let sortState={key:'none',dir:1};
+
+const DEFAULT_SECTIONS=[
+  {name:'취재교통비',         coreLimit:true, locked:true},
+  {name:'취재식비',           coreLimit:true, locked:true},
+  {name:'취재비_기타',        coreLimit:true, locked:true},
+  {name:'AI 지원비',          coreLimit:false,type:'free',locked:true},
+];
+function uid(){return 's'+Date.now()+Math.floor(Math.random()*99999);}
+function newRow(){return{id:Date.now()+Math.random(),date:'',desc:'',amount:''};}
+function buildDefault(){
+  return DEFAULT_SECTIONS.map(s=>({
+    id:uid(),name:s.name,coreLimit:!!s.coreLimit,
+    type:s.coreLimit?'limited':(s.type||'free'),
+    locked:s.locked,rows:[newRow()]
+  }));
+}
+
+monthSel.addEventListener('change',()=>loadMonth(parseInt(monthSel.value)));
+function storageKey(m){return `expense_simple_2026_${m}`;}
+
+function loadMonth(m){
+  const saved=localStorage.getItem(storageKey(m));
+  sections=saved?JSON.parse(saved):buildDefault();
+  sections.forEach(s=>{
+    if(!s.rows||!s.rows.length)s.rows=[newRow()];
+    s.rows.forEach(r=>{if(r.date===undefined)r.date='';});
+  });
+  curSecId=sections[0]?.id||null;
+  tabOffset=0; sortState={key:'none',dir:1};
+  rebuildTabs(); renderPanel(); calcSummary();
+}
+function saveMonth(){
+  const m=parseInt(monthSel.value);
+  localStorage.setItem(storageKey(m),JSON.stringify(sections));
+  renderHistory();
+  alert(`2026년 ${MONTHS[m]} 내역이 저장되었습니다.`);
+}
+function clearMonth(){
+  if(!confirm('이번 달 내역을 모두 초기화할까요?'))return;
+  sections=buildDefault(); curSecId=sections[0]?.id||null;
+  tabOffset=0; sortState={key:'none',dir:1};
+  rebuildTabs(); renderPanel(); calcSummary();
+}
+
+/* ── 사용방법 모달 ── */
+function openManual(){
+  document.getElementById('manual-overlay').classList.add('open');
+}
+function closeManual(){
+  document.getElementById('manual-overlay').classList.remove('open');
+}
+document.getElementById('manual-overlay').addEventListener('click',function(e){
+  if(e.target===this)closeManual();
+});
+
+/* ── 정렬 ── */
+function setSort(key){
+  if(key==='none'){sortState={key:'none',dir:1};}
+  else if(sortState.key===key){sortState.dir*=-1;}
+  else{sortState={key,dir:1};}
+  updateSortBtns();
+  renderRows(sections.find(s=>s.id===curSecId));
+}
+function updateSortBtns(){
+  ['date','amount','desc'].forEach(k=>{
+    const btn=document.getElementById('sort-'+k);
+    const arr=document.getElementById('arr-'+k);
+    const active=sortState.key===k;
+    btn.classList.toggle('active',active);
+    arr.textContent=active?(sortState.dir===1?'↑':'↓'):'';
+  });
+  document.getElementById('sort-none').classList.toggle('active',sortState.key==='none');
+}
+function getSortedRows(rows){
+  if(sortState.key==='none')return[...rows];
+  return[...rows].sort((a,b)=>{
+    if(sortState.key==='date'){
+      const va=a.date||'9999',vb=b.date||'9999';
+      return va<vb?-sortState.dir:va>vb?sortState.dir:0;
+    }
+    if(sortState.key==='amount'){
+      return((parseFloat(a.amount)||0)-(parseFloat(b.amount)||0))*sortState.dir;
+    }
+    if(sortState.key==='desc'){
+      const va=(a.desc||'').toLowerCase(),vb=(b.desc||'').toLowerCase();
+      return va<vb?-sortState.dir:va>vb?sortState.dir:0;
+    }
+    return 0;
+  });
+}
+
+/* ── 탭 슬라이드 ── */
+function scrollTabs(dir){
+  const w=document.getElementById('tabs-wrapper'),i=document.getElementById('tabs-inner');
+  const max=Math.max(0,i.scrollWidth-w.clientWidth);
+  tabOffset=Math.max(0,Math.min(max,tabOffset+dir*120));
+  i.style.transform=`translateX(-${tabOffset}px)`;
+  updateScrollBtns();
+}
+function updateScrollBtns(){
+  const w=document.getElementById('tabs-wrapper'),i=document.getElementById('tabs-inner');
+  const max=Math.max(0,i.scrollWidth-w.clientWidth);
+  document.getElementById('tab-prev').disabled=tabOffset<=0;
+  document.getElementById('tab-next').disabled=tabOffset>=max;
+}
+
+/* ── 탭 재구성 ── */
+function rebuildTabs(){
+  const inner=document.getElementById('tabs-inner');
+  inner.innerHTML=''; inner.style.transform=`translateX(-${tabOffset}px)`;
+  sections.forEach(sec=>{
+    const btn=document.createElement('button');
+    btn.className='tab-btn'+(sec.id===curSecId?' active':'')+(sec.coreLimit?' core-dot':'');
+    btn.dataset.id=sec.id;
+    const label=document.createElement('span'); label.className='tab-label'; label.textContent=sec.name;
+    btn.appendChild(label);
+    btn.onclick=e=>{if(!e.target.classList.contains('tab-del'))switchTab(sec.id);};
+    if(!sec.locked){
+      const d=document.createElement('button'); d.className='tab-del'; d.title='섹션 삭제'; d.innerHTML='✕';
+      d.onclick=e=>{e.stopPropagation();deleteSection(sec.id);}; btn.appendChild(d);
+    }
+    inner.appendChild(btn);
+  });
+  const addBtn=document.createElement('button');
+  addBtn.className='tab-btn tab-add'; addBtn.title='새 섹션 추가'; addBtn.textContent='+';
+  addBtn.onclick=openModal; inner.appendChild(addBtn);
+  setTimeout(updateScrollBtns,50);
+}
+function switchTab(secId){
+  curSecId=secId; sortState={key:'none',dir:1};
+  document.querySelectorAll('#tabs-inner .tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.id===secId));
+  updateSortBtns(); renderPanel();
+}
+
+/* ── 패널 렌더 ── */
+function renderPanel(){
+  const sec=sections.find(s=>s.id===curSecId); if(!sec)return;
+  const header=document.getElementById('panel-header'); header.innerHTML='';
+  const nd=document.createElement('span'); nd.className='section-name-display'; nd.id='name-display-'+sec.id;
+  nd.title='클릭하여 이름 수정'; nd.textContent=sec.name; nd.onclick=()=>startEditName(sec.id);
+  const hint=document.createElement('span'); hint.className='name-hint'; hint.textContent='✎';
+  const tagEl=document.createElement('span');
+  if(sec.coreLimit){tagEl.className='tag limited-core';tagEl.textContent='한도적용';}
+  else if(sec.type==='limited'){tagEl.className='tag limited-ext';tagEl.textContent='한도적용';}
+  else{tagEl.className='tag free';tagEl.textContent='전액청구';}
+  header.appendChild(nd); header.appendChild(hint); header.appendChild(tagEl);
+  updateSortBtns(); renderRows(sec);
+}
+
+function renderRows(sec){
+  if(!sec)return;
+  const rowsEl=document.getElementById('cur-rows'); rowsEl.innerHTML='';
+  const isSorting=sortState.key!=='none';
+  getSortedRows(sec.rows).forEach((row,idx,arr)=>{
+    const div=document.createElement('div');
+    div.className='entry-row'+(isSorting?' sorting-active':'');
+    const od=document.createElement('div'); od.className='order-btns';
+    const bu=document.createElement('button'); bu.className='btn-order'; bu.textContent='▲'; bu.disabled=idx===0;
+    bu.onclick=()=>moveRow(sec.id,row.id,-1);
+    const bd=document.createElement('button'); bd.className='btn-order'; bd.textContent='▼'; bd.disabled=idx===arr.length-1;
+    bd.onclick=()=>moveRow(sec.id,row.id,1);
+    od.appendChild(bu); od.appendChild(bd);
+    const id=document.createElement('input'); id.type='date'; id.value=row.date||'';
+    const m=parseInt(monthSel.value),mm=String(m+1).padStart(2,'0');
+    id.min=`2026-${mm}-01`; id.max=`2026-${mm}-${new Date(2026,m+1,0).getDate()}`;
+    id.oninput=e=>updateRow(sec.id,row.id,'date',e.target.value);
+    const idc=document.createElement('input'); idc.type='text'; idc.placeholder='내역'; idc.value=row.desc;
+    idc.oninput=e=>updateRow(sec.id,row.id,'desc',e.target.value);
+    const ia=document.createElement('input'); ia.type='number'; ia.placeholder='0';
+    ia.value=row.amount; ia.min='0'; ia.style.textAlign='right';
+    ia.oninput=e=>updateRow(sec.id,row.id,'amount',e.target.value);
+    const del=document.createElement('button'); del.className='btn-del'; del.textContent='✕';
+    del.onclick=()=>removeRow(sec.id,row.id);
+    div.appendChild(od);div.appendChild(id);div.appendChild(idc);div.appendChild(ia);div.appendChild(del);
+    rowsEl.appendChild(div);
+  });
+}
+
+function moveRow(secId,rowId,dir){
+  const sec=sections.find(s=>s.id===secId); if(!sec)return;
+  const idx=sec.rows.findIndex(r=>r.id===rowId); if(idx<0)return;
+  const t=idx+dir; if(t<0||t>=sec.rows.length)return;
+  [sec.rows[idx],sec.rows[t]]=[sec.rows[t],sec.rows[idx]]; renderRows(sec);
+}
+function startEditName(secId){
+  const sec=sections.find(s=>s.id===secId);
+  const display=document.getElementById('name-display-'+secId);
+  if(!sec||!display)return;
+  const inp=document.createElement('input'); inp.className='section-name-input';
+  inp.type='text'; inp.value=sec.name; inp.maxLength=30;
+  const finish=()=>{
+    const val=inp.value.trim()||sec.name; sec.name=val;
+    inp.replaceWith(display); display.textContent=val;
+    const tl=document.querySelector(`#tabs-inner .tab-btn[data-id="${secId}"] .tab-label`);
+    if(tl)tl.textContent=val; calcSummary();
+  };
+  inp.addEventListener('blur',finish);
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();inp.blur();}});
+  display.replaceWith(inp); inp.focus(); inp.select();
+}
+function deleteSection(secId){
+  const sec=sections.find(s=>s.id===secId);
+  if(!sec||!confirm(`"${sec.name}" 섹션을 삭제할까요?`))return;
+  sections=sections.filter(s=>s.id!==secId);
+  if(curSecId===secId)curSecId=sections[0]?.id||null;
+  rebuildTabs(); renderPanel(); calcSummary();
+}
+
+/* ── 모달 ── */
+function openModal(){
+  document.getElementById('modal-name').value='';
+  document.getElementById('modal-type').value='free';
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('modal-name').focus(),80);
+}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target.id==='modal-overlay')closeModal();});
+document.getElementById('modal-name').addEventListener('keydown',e=>{
+  if(e.key==='Enter')confirmAddSection(); if(e.key==='Escape')closeModal();
+});
+function confirmAddSection(){
+  const name=document.getElementById('modal-name').value.trim();
+  if(!name){document.getElementById('modal-name').focus();return;}
+  const type=document.getElementById('modal-type').value;
+  const ns={id:uid(),name,coreLimit:false,type,locked:false,rows:[newRow()]};
+  sections.push(ns); curSecId=ns.id; tabOffset=999999;
+  closeModal(); rebuildTabs(); renderPanel(); calcSummary();
+}
+
+/* ── 행 조작 ── */
+function addRowToCurrent(){
+  const sec=sections.find(s=>s.id===curSecId); if(!sec)return;
+  sec.rows.push(newRow()); renderRows(sec); calcSummary();
+}
+function removeRow(secId,rowId){
+  const sec=sections.find(s=>s.id===secId); if(!sec)return;
+  sec.rows=sec.rows.filter(r=>r.id!==rowId);
+  if(!sec.rows.length)sec.rows.push(newRow());
+  renderRows(sec); calcSummary();
+}
+function updateRow(secId,rowId,field,val){
+  const sec=sections.find(s=>s.id===secId); if(!sec)return;
+  const r=sec.rows.find(r=>r.id===rowId); if(r)r[field]=val; calcSummary();
+}
+
+/* ── 요약 ── */
+function fmt(n){return Math.round(n).toLocaleString('ko-KR')+'원';}
+function sumSec(sec){return sec.rows.reduce((a,r)=>a+(parseFloat(r.amount)||0),0);}
+function calcSummary(){
+  const grid=document.getElementById('metrics-grid'); grid.innerHTML='';
+  sections.forEach(sec=>{
+    const card=document.createElement('div');
+    card.className='metric '+(sec.coreLimit?'core-limit':'free-type');
+    card.title='클릭하면 해당 탭으로 이동'; card.onclick=()=>switchTab(sec.id);
+    card.innerHTML=`<div class="metric-label">${sec.name}</div><div class="metric-value">${fmt(sumSec(sec))}</div>`;
+    grid.appendChild(card);
+  });
+  const coreSum=sections.filter(s=>s.coreLimit).reduce((a,s)=>a+sumSec(s),0);
+  const extraSum=sections.filter(s=>!s.coreLimit).reduce((a,s)=>a+sumSec(s),0);
+  const over=Math.max(0,coreSum-LIMIT),claimable=Math.min(coreSum,LIMIT)+extraSum;
+  const pct=Math.min((coreSum/LIMIT)*100,100);
+  const bar=document.getElementById('combined-bar');
+  bar.style.width=pct.toFixed(1)+'%';
+  bar.className='progress-bar '+(coreSum>LIMIT?'over':coreSum>LIMIT*.8?'warn':'safe');
+  document.getElementById('combined-label').textContent=`${Math.round(coreSum).toLocaleString('ko-KR')} / 600,000원`;
+  document.getElementById('total-claimable').textContent=fmt(claimable);
+  const ab=document.getElementById('alert-box');
+  if(coreSum>LIMIT)ab.innerHTML=`<div class="alert over">⚠ 한도 초과 — ${fmt(over)} 초과 (사용 ${fmt(coreSum)} / 한도 ${fmt(LIMIT)})</div>`;
+  else if(coreSum>LIMIT*.8)ab.innerHTML=`<div class="alert warn">📊 한도의 ${Math.round((coreSum/LIMIT)*100)}% 사용 중 — 잔여 ${fmt(LIMIT-coreSum)}</div>`;
+  else if(coreSum>0)ab.innerHTML=`<div class="alert safe">✓ 정상 범위 — 잔여 한도 ${fmt(LIMIT-coreSum)}</div>`;
+  else ab.innerHTML='';
+}
+function renderHistory(){
+  const container=document.getElementById('history-list'); container.innerHTML=''; let found=false;
+  for(let i=0;i<12;i++){
+    const saved=localStorage.getItem(storageKey(i)); if(!saved)continue; found=true;
+    const secs=JSON.parse(saved);
+    const cs=secs.filter(s=>s.coreLimit).reduce((a,s)=>a+s.rows.reduce((b,r)=>b+(parseFloat(r.amount)||0),0),0);
+    const es=secs.filter(s=>!s.coreLimit).reduce((a,s)=>a+s.rows.reduce((b,r)=>b+(parseFloat(r.amount)||0),0),0);
+    const cl=Math.min(cs,LIMIT)+es,io=cs>LIMIT;
+    const row=document.createElement('div'); row.className='history-row';
+    row.innerHTML=`<span class="history-month">2026년 ${MONTHS[i]}</span>
+      <span class="history-amount">${fmt(cl)}</span>
+      <span class="history-badge ${io?'over':'ok'}">${io?'초과':'정상'}</span>
+      <button class="btn-add" style="margin:0;padding:3px 10px;font-size:11px;" onclick="loadFromHistory(${i})">불러오기</button>`;
+    container.appendChild(row);
+  }
+  if(!found)container.innerHTML='<div class="empty-history">저장된 내역이 없습니다</div>';
+}
+function loadFromHistory(m){monthSel.value=m;loadMonth(m);}
+
+window.addEventListener('resize',updateScrollBtns);
+loadMonth(now.getMonth());
+renderHistory();
+</script>
+</body>
+</html>
